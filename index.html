@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notes App — Markdown Notes</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-workspace">Skip to main workspace</a>
+
+  <header class="app-header">
+    <div class="app-brand">
+      <h1 class="app-title">Notes</h1>
+      <p class="privacy-note">
+        Stored locally in this browser (unencrypted, per-origin). Avoid saving passwords or sensitive secrets.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" id="new-note-btn" class="btn btn-primary">New note</button>
+      <button type="button" id="export-btn" class="btn btn-secondary">Export notes</button>
+      <button type="button" id="import-btn" class="btn btn-secondary">Import notes</button>
+      <button
+        type="button"
+        id="theme-toggle-btn"
+        class="btn btn-ghost"
+        aria-pressed="false"
+      >Dark theme</button>
+      <input
+        type="file"
+        id="import-file-input"
+        accept="application/json,.json"
+        class="sr-only"
+        aria-label="Import notes JSON file"
+      >
+    </div>
+  </header>
+
+  <div id="storage-banner" class="banner banner-warning" role="alert" hidden>
+    <p id="storage-banner-text" class="banner-text"></p>
+  </div>
+
+  <div id="markdown-banner" class="banner banner-warning" role="alert" hidden>
+    <p id="markdown-banner-text" class="banner-text"></p>
+  </div>
+
+  <div class="live-regions">
+    <div id="status-region" class="status-toast" role="status" aria-live="polite" hidden></div>
+    <div id="alert-region" class="status-toast status-toast-error" role="alert" aria-live="assertive" hidden></div>
+  </div>
+
+  <div id="app-shell" class="app-shell">
+    <aside id="sidebar-pane" class="sidebar-pane" aria-label="Notes list">
+      <div class="search-box">
+        <label for="search-input" class="sr-only">Search notes by title or content</label>
+        <input
+          type="search"
+          id="search-input"
+          class="search-input"
+          placeholder="Search notes..."
+          autocomplete="off"
+        >
+        <button
+          type="button"
+          id="clear-search-btn"
+          class="btn btn-ghost btn-compact"
+          aria-label="Clear search"
+          hidden
+        >Clear</button>
+      </div>
+
+      <p id="list-summary" class="list-summary"></p>
+
+      <ul id="note-list" class="note-list" aria-label="Saved notes"></ul>
+
+      <div id="sidebar-empty" class="sidebar-empty" hidden>
+        <p id="sidebar-empty-text">No notes yet. Create your first note to get started.</p>
+      </div>
+    </aside>
+
+    <main id="main-workspace" class="main-workspace" tabindex="-1">
+      <div class="mobile-nav">
+        <button type="button" id="back-to-list-btn" class="btn btn-secondary btn-compact">
+          &larr; All notes
+        </button>
+      </div>
+
+      <!-- In-page Import Conflict Dialog -->
+      <section id="import-conflict-panel" class="inline-confirm import-confirm" role="region" aria-labelledby="import-conflict-heading" hidden>
+        <h2 id="import-conflict-heading" class="inline-confirm-title">Import conflict detected</h2>
+        <p id="import-conflict-text" class="inline-confirm-text"></p>
+        <ul id="import-conflict-list" class="conflict-list"></ul>
+        <div class="inline-confirm-actions">
+          <button type="button" id="import-replace-btn" class="btn btn-danger">Replace conflicting</button>
+          <button type="button" id="import-skip-btn" class="btn btn-secondary">Skip conflicts</button>
+          <button type="button" id="import-cancel-btn" class="btn btn-ghost">Cancel import</button>
+        </div>
+      </section>
+
+      <!-- Empty / Welcome View -->
+      <section id="empty-view" class="empty-view" aria-labelledby="empty-view-heading">
+        <h2 id="empty-view-heading">Your workspace is ready</h2>
+        <p id="empty-view-body">
+          Select a note from the list or create a new Markdown note.
+        </p>
+        <button type="button" id="empty-new-note-btn" class="btn btn-primary">Create a note</button>
+      </section>
+
+      <!-- Rendered Note View -->
+      <article id="note-view" class="note-view" aria-labelledby="view-note-title" hidden>
+        <header class="note-view-header">
+          <div class="note-view-meta">
+            <h2 id="view-note-title" class="note-view-title"></h2>
+            <div class="note-dates">
+              <span class="date-item">
+                Created:
+                <time id="view-created-time" datetime=""></time>
+              </span>
+              <span id="view-edited-wrapper" class="date-item" hidden>
+                &middot; Edited:
+                <time id="view-updated-time" datetime=""></time>
+              </span>
+            </div>
+          </div>
+
+          <div class="note-view-actions">
+            <button type="button" id="edit-note-btn" class="btn btn-primary">Edit</button>
+            <button type="button" id="delete-note-btn" class="btn btn-danger">Delete</button>
+          </div>
+        </header>
+
+        <div id="delete-confirm-panel" class="inline-confirm" role="region" aria-labelledby="delete-confirm-heading" hidden>
+          <p id="delete-confirm-heading" class="inline-confirm-text"></p>
+          <div class="inline-confirm-actions">
+            <button type="button" id="confirm-delete-btn" class="btn btn-danger">Delete note</button>
+            <button type="button" id="cancel-delete-btn" class="btn btn-secondary">Keep note</button>
+          </div>
+        </div>
+
+        <div id="note-view-body" class="markdown-body"></div>
+        <p id="note-view-empty-body" class="muted-text" hidden>This note has no body content.</p>
+      </article>
+
+      <!-- Note Editor (Create / Edit) -->
+      <section id="note-editor" class="note-editor" aria-labelledby="editor-heading" hidden>
+        <h2 id="editor-heading" class="sr-only">Note editor</h2>
+
+        <div id="tab-conflict-banner" class="banner banner-warning" role="alert" hidden>
+          <p id="tab-conflict-text" class="banner-text"></p>
+          <div class="banner-actions">
+            <button type="button" id="conflict-reload-btn" class="btn btn-secondary btn-compact">
+              Load latest
+            </button>
+            <button type="button" id="conflict-dismiss-btn" class="btn btn-ghost btn-compact">
+              Keep editing mine
+            </button>
+          </div>
+        </div>
+
+        <div id="discard-confirm-panel" class="inline-confirm" role="region" aria-labelledby="discard-confirm-text" hidden>
+          <p id="discard-confirm-text" class="inline-confirm-text">
+            You have unsaved changes. Discard them?
+          </p>
+          <div class="inline-confirm-actions">
+            <button type="button" id="confirm-discard-btn" class="btn btn-danger">Discard changes</button>
+            <button type="button" id="cancel-discard-btn" class="btn btn-secondary">Keep editing</button>
+          </div>
+        </div>
+
+        <form id="editor-form" class="editor-form" novalidate>
+          <div class="editor-top-bar">
+            <div class="field-group title-field-group">
+              <label for="note-title-input" class="field-label">Title</label>
+              <input
+                type="text"
+                id="note-title-input"
+                class="text-input"
+                maxlength="120"
+                placeholder="Untitled"
+              >
+              <span id="title-counter" class="char-counter" aria-live="off">0 / 120</span>
+            </div>
+
+            <div class="editor-actions">
+              <button type="submit" id="save-note-btn" class="btn btn-primary">Save</button>
+              <button type="button" id="cancel-edit-btn" class="btn btn-secondary">Cancel</button>
+            </div>
+          </div>
+
+          <div class="editor-mode-bar" role="tablist" aria-label="Editor view mode">
+            <button type="button" id="tab-write-btn" class="tab-btn" role="tab" aria-selected="false">
+              Write
+            </button>
+            <button type="button" id="tab-preview-btn" class="tab-btn" role="tab" aria-selected="false">
+              Preview
+            </button>
+            <button type="button" id="tab-split-btn" class="tab-btn tab-split-only" role="tab" aria-selected="true">
+              Split
+            </button>
+            <span class="shortcut-hint">Tip: Ctrl/Cmd + S to save</span>
+          </div>
+
+          <div id="editor-panes" class="editor-panes mode-split">
+            <div id="write-pane" class="write-pane">
+              <div class="label-row">
+                <label for="note-body-input" class="field-label">Markdown</label>
+                <span id="body-counter" class="char-counter" aria-live="off">0 / 50,000</span>
+              </div>
+              <textarea
+                id="note-body-input"
+                class="markdown-textarea"
+                maxlength="50000"
+                placeholder="Write your note in Markdown..."
+              ></textarea>
+            </div>
+
+            <div id="preview-pane" class="preview-pane" aria-label="Live Markdown preview">
+              <div class="label-row">
+                <span class="field-label">Preview</span>
+              </div>
+              <div id="live-preview-content" class="markdown-body preview-surface"></div>
+            </div>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Vendored locally: no external CDN requests at runtime -->
+  <script src="vendor/marked.min.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script src="storage.js"></script>
+  <script src="markdown.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
